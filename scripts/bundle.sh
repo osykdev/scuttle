@@ -32,8 +32,8 @@ fi
 swift build "${BUILD_ARGS[@]}"
 BIN_PATH="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/${APP_NAME}"
 if [[ "${UNIVERSAL}" == "true" ]]; then
-  lipo -verify_arch arm64 "${BIN_PATH}"
-  lipo -verify_arch x86_64 "${BIN_PATH}"
+  lipo "${BIN_PATH}" -verify_arch arm64
+  lipo "${BIN_PATH}" -verify_arch x86_64
 fi
 
 rm -rf "${APP_BUNDLE}"
