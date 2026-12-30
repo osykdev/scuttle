@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+build/
+dist/
+*.xcodeproj
+.DS_Store
+.vscode/
+.idea/
+DerivedData/
+/docs/superpowers/

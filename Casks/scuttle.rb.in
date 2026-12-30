@@ -1,0 +1,17 @@
+cask "scuttle" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/osykdev/scuttle/releases/download/v#{version}/Scuttle-#{version}.zip"
+  name "Scuttle"
+  desc "Menu bar utility for local LLMs, development servers and containers"
+  homepage "https://github.com/osykdev/scuttle"
+
+  depends_on macos: :sonoma
+
+  app "Scuttle.app"
+
+  zap trash: [
+    "~/Library/Preferences/dev.osyk.scuttle.plist",
+  ]
+end

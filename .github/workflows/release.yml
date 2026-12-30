@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.repository == 'osykdev/scuttle' && github.actor == 'osykdev'
+    runs-on: macos-15
+    outputs:
+      cask: ${{ steps.publish.outputs.cask }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check release tag and commit identities
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          owner="osykdev <375011024+osykdev@users.noreply.github.com>"
+          test "$(git log --format='%an <%ae> %cn <%ce>' | sort -u)" = "$owner $owner"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Package and verify the universal app
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}" bash scripts/bundle.sh --universal
+          cd dist
+          shasum -a 256 -c "Scuttle-${GITHUB_REF_NAME#v}.zip.sha256"
+
+      - name: Publish the release as osykdev
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+        run: |
+          test "$(gh api user --jq .login)" = osykdev
+          zip="dist/Scuttle-${GITHUB_REF_NAME#v}.zip"
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Scuttle $GITHUB_REF_NAME" \
+            "${args[@]}" "$zip" "$zip.sha256"
+          {
+            echo 'cask<<EOF'
+            cat dist/scuttle.rb
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+  update-tap:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: osykdev/homebrew-tap
+          ref: main
+          token: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+      - name: Update the Scuttle cask as osykdev
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          CASK: ${{ needs.release.outputs.cask }}
+        run: |
+          test "$(gh api user --jq .login)" = osykdev
+          test "$(gh api repos/osykdev/scuttle/releases/latest --jq .tag_name)" = "$GITHUB_REF_NAME"
+          test -n "$CASK"
+          mkdir -p Casks
+          printf '%s\n' "$CASK" > Casks/scuttle.rb
+          git config user.name osykdev
+          git config user.email 375011024+osykdev@users.noreply.github.com
+          git add Casks/scuttle.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update Scuttle to $GITHUB_REF_NAME"
+          git push origin HEAD:main
