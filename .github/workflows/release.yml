@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     if: github.repository == 'osykdev/scuttle' && github.actor == 'osykdev'
-    runs-on: macos-15
+    runs-on: macos-26-intel
     outputs:
       cask: ${{ steps.publish.outputs.cask }}
     steps:
